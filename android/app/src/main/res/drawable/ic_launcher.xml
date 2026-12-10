@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ícone: chip do ESP32 com um LED aceso -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:fillColor="#A3261F" android:pathData="M0,0h108v108h-108z" />
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M34,30h40a4,4 0,0 1,4 4v40a4,4 0,0 1,-4 4h-40a4,4 0,0 1,-4 -4v-40a4,4 0,0 1,4 -4z" />
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M38,22h4v8h-4zM52,22h4v8h-4zM66,22h4v8h-4zM38,78h4v8h-4zM52,78h4v8h-4zM66,78h4v8h-4zM22,38h8v4h-8zM22,52h8v4h-8zM22,66h8v4h-8zM78,38h8v4h-8zM78,52h8v4h-8zM78,66h8v4h-8z" />
+    <path android:fillColor="#F5B700"
+        android:pathData="M54,54m-11,0a11,11 0,1 1,22 0a11,11 0,1 1,-22 0" />
+</vector>

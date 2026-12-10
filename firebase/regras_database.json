@@ -1,0 +1,30 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "esp32_07": {
+      ".read": "auth != null",
+      "comandos": {
+        ".write": "auth != null",
+        "led": {
+          ".validate": "newData.isNumber() && (newData.val() == 0 || newData.val() == 1)"
+        },
+        "brilho": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 255"
+        },
+        "$outro": {
+          ".validate": false
+        }
+      },
+      "logs": {
+        ".indexOn": [
+          "tempo"
+        ],
+        "$id": {
+          ".write": "auth != null && !data.exists()",
+          ".validate": "newData.hasChildren(['tempo','origem','evento','valor']) && newData.child('origem').val() == 'app'"
+        }
+      }
+    }
+  }
+}

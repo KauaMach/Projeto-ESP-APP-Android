@@ -1,0 +1,14 @@
+# Gerados pelo Gradle / Android Studio
+.gradle/
+build/
+app/build/
+.idea/
+*.iml
+.kotlin/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Locais e credenciais: nunca vão para o repositório
+local.properties
+app/google-services.json

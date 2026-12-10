@@ -1,0 +1,621 @@
+% =====================================================================
+% Relatório: ESP32 controlado por aplicativo Android via Firebase Realtime Database
+% Compilar nesta pasta:  latexmk -pdf relatorio.tex
+% Prints: salvar em figuras/ com os nomes indicados (png ou jpg).
+% Enquanto um print não existir, o PDF mostra uma caixa "Inserir print".
+% =====================================================================
+\documentclass[12pt,a4paper]{article}
+
+% ---------- Idioma, fontes e página ----------
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazil]{babel}
+\usepackage{lmodern}
+\usepackage{tgtermes} % Times (ABNT)
+\usepackage{inconsolata}
+\usepackage[left=3cm,right=2cm,top=3cm,bottom=2cm]{geometry}
+\usepackage{microtype}
+\usepackage{setspace}
+\usepackage{etoolbox}
+% \reserva{altura}: muda de página só se faltar espaço (sem penalidade que force quebra)
+\makeatletter
+\newcommand{\reserva}[1]{\par\dimen@ii\pagegoal\advance\dimen@ii-\pagetotal
+  \ifdim #1>\dimen@ii\relax\ifdim\dimen@ii>\z@\newpage\fi\fi}
+\makeatother
+\onehalfspacing
+\AtBeginEnvironment{table}{\setstretch{1.05}}
+\AtBeginEnvironment{tcolorbox}{\setstretch{1.1}}
+\setlength{\parindent}{1.25cm}
+\setlength{\parskip}{4pt}
+\setlength{\emergencystretch}{3em}
+
+% ---------- Pacotes ----------
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage[table]{xcolor}
+\usepackage{listings}
+\usepackage{caption}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+\usepackage[breakable]{tcolorbox}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{xurl}
+\usepackage[hidelinks]{hyperref}
+
+% ---------- Cores (ABNT: sem cores; só preto e tons de cinza) ----------
+\definecolor{acento}{gray}{0}
+\definecolor{fundo}{gray}{0.96}
+\definecolor{borda}{gray}{0.6}
+\definecolor{cinza}{gray}{0.4}
+\definecolor{tinta}{gray}{0}
+\definecolor{cvcomentario}{gray}{0.42}
+\definecolor{cvstring}{gray}{0.15}
+\definecolor{cvchave}{gray}{0}
+
+% ---------- Legendas: "Figura 01 - ...", "Tabela 1 - ...", "Código 1 - ..." ----------
+\DeclareCaptionLabelSeparator{hifen}{ - }
+\captionsetup{labelsep=hifen,font=small,labelfont=bf,justification=centering,skip=6pt}
+\makeatletter
+\renewcommand{\thefigure}{\two@digits{\value{figure}}}
+\makeatother
+\renewcommand{\lstlistingname}{Código}
+\renewcommand{\lstlistlistingname}{Lista de Códigos}
+\captionsetup[lstlisting]{labelsep=hifen,font=small,labelfont=bf,justification=centering}
+
+% ---------- Títulos e cabeçalho ----------
+\makeatletter
+\patchcmd{\l@section}{1.0em}{0.45em}{}{}
+\makeatother
+\pretocmd{\section}{\reserva{7\baselineskip}}{}{}
+\titleformat{\section}{\large\bfseries\color{tinta}}{\thesection.}{0.6em}{}
+\titleformat{\subsection}{\normalsize\bfseries\color{tinta}}{\thesubsection}{0.6em}{}
+\titlespacing*{\section}{0pt}{14pt}{6pt}
+\titlespacing*{\subsection}{0pt}{10pt}{4pt}
+% ABNT: número da página no canto superior direito, sem outros cabeçalhos
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[R]{\small\thepage}
+\renewcommand{\headrulewidth}{0pt}
+\fancypagestyle{plain}{\fancyhf{}\fancyhead[R]{\small\thepage}\renewcommand{\headrulewidth}{0pt}}
+
+% ---------- Código (listings) ----------
+\lstdefinestyle{base}{
+  basicstyle=\ttfamily\footnotesize\setstretch{1},
+  numbers=left, numberstyle=\tiny\color{cinza}, numbersep=7pt,
+  frame=single, rulecolor=\color{borda}, backgroundcolor=\color{fundo},
+  framesep=4pt, xleftmargin=1.6em, framexleftmargin=1.4em,
+  breaklines=true, breakatwhitespace=false, postbreak=\mbox{\textcolor{cinza}{$\hookrightarrow$}\space},
+  columns=fullflexible, keepspaces=true, showstringspaces=false, tabsize=2, upquote=true,
+  consecutivenumbers=false,
+  commentstyle=\color{cvcomentario}, stringstyle=\color{cvstring}, keywordstyle=\color{cvchave}\bfseries,
+  literate={á}{{\'a}}1 {à}{{\`a}}1 {ã}{{\~a}}1 {â}{{\^a}}1 {é}{{\'e}}1 {ê}{{\^e}}1
+           {í}{{\'i}}1 {ó}{{\'o}}1 {ô}{{\^o}}1 {õ}{{\~o}}1 {ú}{{\'u}}1 {ç}{{\c c}}1
+           {Á}{{\'A}}1 {Ã}{{\~A}}1 {Â}{{\^A}}1 {É}{{\'E}}1 {Ê}{{\^E}}1 {Í}{{\'I}}1
+           {·}{{\textperiodcentered}}1 {Ó}{{\'O}}1 {Ô}{{\^O}}1 {Õ}{{\~O}}1 {Ú}{{\'U}}1 {Ç}{{\c C}}1 {ü}{{\"u}}1
+}
+\lstdefinestyle{arduino}{style=base, language=C++,
+  morekeywords={String,byte,boolean,uint32_t,FirebaseData,FirebaseAuth,FirebaseConfig,FirebaseJson,FirebaseJsonData,StreamData,HIGH,LOW,OUTPUT,INPUT_PULLUP,WIFI_STA,WL_CONNECTED}}
+\lstdefinelanguage{json}{morestring=[b]", morecomment=[l]{//}, sensitive=true}
+\lstdefinestyle{json}{style=base, language=json, numbers=left}
+\lstdefinestyle{js}{style=base, language=Java, morekeywords={const,let,return,undefined,null}}
+\lstdefinelanguage{kotlin}{
+  morekeywords={package,import,class,data,object,fun,val,var,private,override,return,if,else,when,while,for,in,
+    is,as,null,true,false,init,const,this,super,companion,interface,try,catch},
+  morecomment=[l]{//}, morecomment=[s]{/*}{*/}, morestring=[b]", sensitive=true}
+\lstdefinestyle{kotlin}{style=base, language=kotlin}
+\lstdefinestyle{terminal}{style=base, language=bash, numbers=none, xleftmargin=0pt, framexleftmargin=0pt,
+  keywordstyle=\color{tinta}, commentstyle=\color{cinza}}
+\lstdefinestyle{saida}{style=base, numbers=none, xleftmargin=0pt, framexleftmargin=0pt}
+
+% Legenda de código nunca sozinha no pé da página
+\pretocmd{\lstinputlisting}{\reserva{9\baselineskip}}{}{}
+
+% ---------- Caixas ----------
+\newtcolorbox{nota}[1][Observação]{breakable, colback=fundo, colframe=acento,
+  boxrule=0.6pt, leftrule=3pt, arc=2pt, fonttitle=\bfseries\small, coltitle=acento,
+  colbacktitle=fundo, title=#1, attach title to upper={\ }, fontupper=\small}
+
+% ---------- Figuras com print (caixa reservada enquanto o arquivo não existe) ----------
+\newcommand{\caixaprint}[1]{%
+  \fbox{\parbox[c][5.5cm][c]{0.86\linewidth}{\centering\small\color{cinza}
+  \textbf{Inserir print}\\[2pt]\texttt{figuras/\detokenize{#1}.png}}}}
+\newcommand{\figuraprint}[4][0.95]{% [largura] {arquivo sem extensão} {legenda} {rótulo}
+  \begin{figure}[H]
+    \centering
+    \IfFileExists{figuras/#2.png}{\includegraphics[width=#1\linewidth,height=0.42\textheight,keepaspectratio]{figuras/#2.png}}{%
+    \IfFileExists{figuras/#2.jpg}{\includegraphics[width=#1\linewidth,height=0.42\textheight,keepaspectratio]{figuras/#2.jpg}}{%
+    \IfFileExists{figuras/#2.jpeg}{\includegraphics[width=#1\linewidth,height=0.42\textheight,keepaspectratio]{figuras/#2.jpeg}}{%
+    \caixaprint{#2}}}}
+    \caption{#3}
+    \label{#4}
+  \end{figure}}
+
+% ---------- Atalhos ----------
+\newcommand{\cod}[1]{\texttt{#1}}
+\newcommand{\caminho}[1]{\texttt{/esp32\_07/#1}}
+
+% ---------- Dados da capa ----------
+\newcommand{\tarefa}{Tarefa Avaliativa 07}
+\newcommand{\aluno}{Kauã Machado da Silva}
+\newcommand{\professor}{Prof. Dr. Antônio Helson Mineiro Soares}
+
+
+\begin{document}
+
+% =====================================================================
+\begin{titlepage}
+  \centering
+  \includegraphics[height=2.3cm]{figuras/UFPI_Brasão.png}\par
+  \vspace{0.35cm}
+  {\fontsize{13}{16.5}\selectfont\bfseries
+    UNIVERSIDADE FEDERAL DO PIAUÍ\\
+    CENTRO DE CIÊNCIAS DA NATUREZA\\
+    DEPARTAMENTO DE COMPUTAÇÃO\\
+    GRADUAÇÃO EM CIÊNCIA DA COMPUTAÇÃO\\
+    TÓPICOS EM PROGRAMAÇÃO\par}
+  \vspace{0.9cm}
+  {\normalsize\bfseries \professor\par}
+  \vspace{0.6cm}
+  {\normalsize\bfseries \aluno\par}
+  \vspace{0.6cm}
+  {\normalsize\bfseries \tarefa\par}
+
+  \vfill
+
+  {\large\bfseries ESP32 CONTROLADO POR APLICATIVO ANDROID:\par}
+  \vspace{0.15cm}
+  {\large comunicação pelo Firebase Realtime Database, implementação, execução e testes\par}
+
+  \vfill
+
+  {\normalsize\bfseries TERESINA\par}
+  {\normalsize\bfseries 2026\par}
+\end{titlepage}
+
+{\setstretch{1.05}\tableofcontents}
+\thispagestyle{empty}
+\newpage
+
+% =====================================================================
+\section{Objetivo}
+
+O objetivo desta tarefa é desenvolver um aplicativo nativo para Android, conectado a um banco de dados na nuvem, que controle o ESP32 a partir de qualquer rede com acesso à internet. A lógica é a mesma da Tarefa 06: pelo aplicativo é possível ligar, desligar e ajustar o brilho do LED, enquanto o botão e o potenciômetro da protoboard funcionam como sensores digital e analógico, com os valores exibidos em tempo real e com histórico, além da indicação de ESP32 online ou offline.
+
+Na Tarefa 06 a comunicação passava por um broker MQTT e a interface era o dashboard do Node-RED. Nesta tarefa, o broker é substituído pelo Firebase Realtime Database e o dashboard, por um aplicativo escrito em Kotlin com Jetpack Compose. Os componentes são os mesmos das tarefas anteriores, ligados a pinos diferentes do ESP32 DevKit V1.
+
+% =====================================================================
+\section{Visão geral e arquitetura}
+
+O sistema tem três partes. O ESP32 lê os sensores e aciona o LED; o Firebase Realtime Database guarda os comandos e as leituras e avisa cada lado sempre que um valor muda; e o aplicativo Android mostra os dados e grava os comandos do usuário. O ESP32 e o aplicativo nunca se comunicam diretamente: os dois leem e gravam no mesmo banco, como mostra a Figura~\ref{fig:arquitetura}.
+
+\begin{figure}[H]
+  \centering
+  \begin{tikzpicture}[
+    bloco/.style={draw=borda, fill=fundo, rounded corners=4pt, align=center, text width=3.1cm, minimum height=1.7cm, font=\small},
+    destaque/.style={bloco, draw=acento, line width=1.1pt},
+    seta/.style={{Stealth}-{Stealth}, thick, color=tinta},
+    rotulo/.style={font=\scriptsize, align=center, color=cinza}
+  ]
+    \node[bloco] (esp) {\textbf{ESP32}\\[2pt]DevKit V1 com\\LED, botão e potenciômetro};
+    \node[destaque, right=2.4cm of esp] (banco) {\textbf{Firebase}\\[2pt]Realtime Database\\(nuvem)};
+    \node[bloco, right=2.4cm of banco] (app) {\textbf{Aplicativo}\\[2pt]Android (Kotlin e\\Jetpack Compose)};
+    \draw[seta] (esp) -- node[rotulo, above=2pt]{Wi-Fi e\\internet} node[rotulo, below=2pt]{HTTPS\\(stream e gravações)} (banco);
+    \draw[seta] (banco) -- node[rotulo, above=2pt]{internet} node[rotulo, below=2pt]{SDK do\\Firebase} (app);
+  \end{tikzpicture}
+  \caption{Arquitetura do sistema}
+  \label{fig:arquitetura}
+\end{figure}
+
+Cada recurso usado na Tarefa 06 tem um equivalente nesta versão, conforme a Tabela~\ref{tab:equivalencias}. O banco guarda o último valor de cada campo, o que faz o papel das mensagens retidas do MQTT, e um batimento periódico do ESP32 substitui o testamento (LWT).
+
+\begin{table}[H]
+  \centering
+  \caption{Equivalência entre a Tarefa 06 e esta tarefa}
+  \label{tab:equivalencias}
+  \small
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{4.4cm} X@{}}
+    \toprule
+    \textbf{Tarefa 06 (MQTT e Node-RED)} & \textbf{Tarefa 07 (Firebase e aplicativo)} \\
+    \midrule
+    Broker MQTT público da HiveMQ & Firebase Realtime Database \\
+    Tópicos com prefixo & Caminhos dentro de \caminho{} \\
+    ESP32 assina os tópicos de comando & ESP32 abre um \textit{stream} em \caminho{comandos} \\
+    Mensagens retidas (\textit{retain}) & O banco guarda o último comando; o ESP32 recebe o estado atual ao ligar \\
+    Testamento (LWT) & Batimento em \caminho{status/ultimoContato} a cada 5 s; sem batimento por 15 s, o aplicativo mostra "offline" \\
+    Dashboard 2.0 do Node-RED & Aplicativo Android com switch, slider, indicador, medidor e históricos \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+% =====================================================================
+\section{Materiais utilizados}
+
+Os componentes são os mesmos das tarefas anteriores:
+
+\begin{itemize}[label=$\bullet$, leftmargin=1.8cm, itemsep=0pt]
+  \item 1x ESP32 DevKit V1;
+  \item 1x LED vermelho com resistor de 220\,$\Omega$;
+  \item 1x botão de pressão (\textit{push button});
+  \item 1x potenciômetro (\textit{trimpot}) de 10\,k$\Omega$;
+  \item 1x protoboard, jumpers e cabo USB;
+  \item 1x celular Android (versão 7.0 ou superior).
+\end{itemize}
+
+Os programas, bibliotecas e serviços usados estão listados na Tabela~\ref{tab:software}.
+
+\begin{table}[H]
+  \centering
+  \caption{Software, bibliotecas e serviços utilizados}
+  \label{tab:software}
+  \small
+  \begin{tabularx}{\linewidth}{@{}l l X@{}}
+    \toprule
+    \textbf{Item} & \textbf{Versão} & \textbf{Uso} \\
+    \midrule
+    Arduino IDE e core ESP32 & 2.x / 3.3.12 & Compilar e gravar o firmware \\
+    Firebase ESP32 Client (Mobizt) & 4.4.17 & Acesso ao Realtime Database pelo ESP32 \\
+    Firebase Realtime Database & serviço & Banco de dados em tempo real na nuvem \\
+    Firebase Authentication & serviço & Login anônimo do aplicativo \\
+    Kotlin & 2.2.20 & Linguagem do aplicativo \\
+    Jetpack Compose (BOM) & 2025.08.00 & Interface do aplicativo (Material 3) \\
+    Firebase Android (BoM) & 34.0.0 & SDK do banco e da autenticação \\
+    Android Gradle Plugin e Gradle & 8.13.0 / 8.14.3 & Compilação do aplicativo \\
+    Android SDK & 36 & Plataforma de compilação (Android 16); mínimo Android 7.0 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+% =====================================================================
+\section{Hardware e ligações}
+
+Os pinos usados nesta tarefa, resumidos na Tabela~\ref{tab:ligacoes}, são diferentes dos da Tarefa 03. O potenciômetro precisa estar em um pino do ADC1, como o A0 (GPIO36), porque o ADC2 do ESP32 não funciona enquanto o Wi-Fi está ligado.
+
+\begin{table}[H]
+  \centering
+  \caption{Ligações dos componentes ao ESP32}
+  \label{tab:ligacoes}
+  \small
+  \begin{tabularx}{\linewidth}{@{}l l X@{}}
+    \toprule
+    \textbf{Componente} & \textbf{Pino} & \textbf{Ligação} \\
+    \midrule
+    LED (saída PWM) & GPIO5 & GPIO5, resistor de 220\,$\Omega$, ânodo do LED; cátodo no GND \\
+    Botão (entrada digital) & GPIO4 & Uma perna no GPIO4 e a outra no GND (pull-up interno; LOW = pressionado) \\
+    Potenciômetro (entrada analógica) & A0 (GPIO36) & Pino 1 no 3V3, pino central no A0 (ADC1) e pino 3 no GND \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+% =====================================================================
+\section{Banco de dados}
+
+\subsection{Escolha do banco}
+
+Foram consideradas três opções, comparadas na Tabela~\ref{tab:opcoes}. O Firebase Realtime Database foi escolhido porque já estava configurado desde a Tarefa 05, sincroniza os dados em tempo real nos dois sentidos, tem SDK oficial para Android e permite ao ESP32 receber os comandos por \textit{stream}, sem consultar o banco repetidamente.
+
+\begin{table}[H]
+  \centering
+  \caption{Comparação das opções de banco de dados}
+  \label{tab:opcoes}
+  \small
+  \begin{tabularx}{\linewidth}{@{}l X@{}}
+    \toprule
+    \textbf{Opção} & \textbf{Situação neste projeto} \\
+    \midrule
+    Firebase Realtime Database & Escolhido. Tempo real nos dois sentidos, SDK nativo para Android e \textit{stream} no ESP32; projeto já existente. \\
+    Supabase (PostgreSQL) & Usado na Tarefa 05, mas o ESP32 teria de consultar a tabela periodicamente para receber os comandos, com atraso. \\
+    Manter o broker MQTT & Não atende ao pedido de um banco de dados: o broker só repassa mensagens. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Estrutura dos dados}
+
+O projeto usa o mesmo projeto do Firebase da Tarefa 05, em um caminho separado, \caminho{}, para não interferir nos dados anteriores. Os campos estão descritos na Tabela~\ref{tab:banco}.
+
+\begin{table}[H]
+  \centering
+  \caption{Campos do banco de dados}
+  \label{tab:banco}
+  \small
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{6.3cm} l X@{}}
+    \toprule
+    \textbf{Caminho} & \textbf{Grava} & \textbf{Conteúdo} \\
+    \midrule
+    \caminho{comandos/led} & Aplicativo & 1 liga, 0 desliga \\
+    \caminho{comandos/brilho} & Aplicativo & 0 a 255, enviado ao soltar o slider \\
+    \caminho{sensores/botao} & ESP32 & 1 pressionado, 0 solto \\
+    \caminho{sensores/potenciometro} & ESP32 & 0 a 255, só quando varia 2 ou mais \\
+    \caminho{status/ultimoContato} & ESP32 & Horário do servidor em milissegundos, a cada 5 s \\
+    \caminho{logs/<id>} & ESP32 e aplicativo & Registro com \cod{tempo}, \cod{origem}, \cod{evento} e \cod{valor} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Os valores podem ser acompanhados ao vivo na aba \textit{Dados} do Realtime Database, no console do Firebase. A Figura~\ref{fig:dados} mostra o nó \cod{esp32\_07} com os comandos gravados pelo aplicativo (LED ligado e brilho 171) e, em \cod{logs}, os registros criados pelo aplicativo, cada um com \cod{evento}, \cod{origem}, \cod{tempo} e \cod{valor}; os nós \cod{logs} e \cod{sensores} da raiz são da Tarefa 05.
+
+\figuraprint[0.8]{firebase_dados}{Dados do projeto no console do Firebase, com os comandos e os logs gravados pelo aplicativo}{fig:dados}
+
+\subsection{Segurança}
+
+O banco não fica público. O aplicativo entra com o login anônimo do Firebase Authentication, que não pede conta ao usuário, e as regras do Código~\ref{cod:regras} só permitem a usuários autenticados ler \caminho{} e gravar os comandos, conferindo que o LED recebe apenas 0 ou 1 e o brilho fica entre 0 e 255. O aplicativo também pode criar registros em \caminho{logs}, mas não alterá-los nem apagá-los, e o campo \cod{tempo} tem índice para a consulta por data. O restante do banco fica fechado. O ESP32 usa o segredo do banco (\textit{Database secret}), o mesmo método da Tarefa 05, que não passa pelas regras.
+
+\lstinputlisting[style=json, caption={Regras de segurança do Realtime Database}, label={cod:regras}]{codigos/regras_database.json}
+
+% =====================================================================
+\section{Implementação do firmware (ESP32)}
+
+O firmware está no arquivo \cod{esp32\_07\_app.ino} e usa a biblioteca Firebase ESP32 Client. O início do código, apresentado no Código~\ref{cod:config}, reúne a configuração da rede e do banco, os caminhos usados, os pinos e os dois objetos de conexão: um fica escutando os comandos e o outro é usado para gravar. Os campos \cod{WIFI\_SSID}, \cod{WIFI\_SENHA} e \cod{FIREBASE\_SEGREDO} ficam em branco no repositório.
+
+\lstinputlisting[style=arduino, linerange={37-65}, caption={Configuração, caminhos no banco e pinos}, label={cod:config}]{codigos/esp32_07_app.ino}
+
+Os comandos chegam pelo \textit{stream} aberto em \caminho{comandos}, mostrado no Código~\ref{cod:stream}. Na primeira vez a biblioteca entrega o nó inteiro, com o LED e o brilho; depois, apenas o campo que mudou. Como a função de retorno roda em outra tarefa do ESP32, ela apenas anota o comando, e a função \cod{aplicarComandos}, chamada no \cod{loop}, atualiza o LED.
+
+\lstinputlisting[style=arduino, linerange={92-134}, caption={Recebimento e aplicação dos comandos}, label={cod:stream}]{codigos/esp32_07_app.ino}
+
+A função \cod{registrarLog}, no início do Código~\ref{cod:sensores}, grava cada evento em \caminho{logs} com o horário preenchido pelo servidor, e é chamada quando o botão muda, quando o potenciômetro varia (no máximo uma vez a cada 2 segundos) e quando o ESP32 liga. A leitura dos sensores, no mesmo código, mantém a lógica das tarefas anteriores: o botão tem \textit{debounce} de 50\,ms e o potenciômetro usa a média de 8 leituras e só é gravado quando varia 2 ou mais. Se uma gravação do botão falhar, ela é repetida no ciclo seguinte. A função \cod{enviarBatimento} grava o horário do servidor a cada 5 segundos, e é por ele que o aplicativo sabe se o ESP32 está online.
+
+\lstinputlisting[style=arduino, linerange={136-147,158-214}, caption={Registro de logs, sensores e batimento}, label={cod:sensores}]{codigos/esp32_07_app.ino}
+
+Por fim, o Código~\ref{cod:setup} mostra o \cod{setup}, que conecta ao Wi-Fi, configura o acesso ao banco e abre o \textit{stream} dos comandos, e o \cod{loop}, que chama as quatro rotinas descritas.
+
+\lstinputlisting[style=arduino, linerange={216-258}, caption={Funções setup e loop}, label={cod:setup}]{codigos/esp32_07_app.ino}
+
+% =====================================================================
+\section{Implementação do aplicativo Android}
+
+\subsection{Organização do código}
+
+O aplicativo tem uma única tela e segue a arquitetura recomendada para Android: a interface, escrita com Jetpack Compose, apenas mostra um estado e repassa as ações do usuário a um \textit{ViewModel}, que conversa com o Firebase. Os arquivos estão descritos na Tabela~\ref{tab:arquivosapp}.
+
+\begin{table}[H]
+  \centering
+  \caption{Arquivos do aplicativo}
+  \label{tab:arquivosapp}
+  \small
+  \begin{tabularx}{\linewidth}{@{}l X@{}}
+    \toprule
+    \textbf{Arquivo} & \textbf{Função} \\
+    \midrule
+    \cod{Config.kt} & Endereço do banco, caminho \cod{esp32\_07}, limite de 15 s para offline e janela de 2 minutos dos gráficos \\
+    \cod{PainelViewModel.kt} & Login anônimo, escuta do banco, envio dos comandos e histórico \\
+    \cod{LogsViewModel.kt} & Consulta dos logs por período e exportação em CSV \\
+    \cod{ui/PainelTela.kt} & Abas Painel e Logs; cartões Controle do LED, Sensores e Histórico \\
+    \cod{ui/LogsTela.kt} & Aba de logs: filtros de data e tipo, lista e botão de exportar \\
+    \cod{ui/Componentes.kt} & Medidor em meia-lua e gráfico dos últimos 2 minutos, desenhados em \textit{Canvas} \\
+    \cod{ui/Tema.kt} e \cod{MainActivity.kt} & Paleta, formas e tipografia do tema claro e escuro; abertura da tela \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Estado e status online}
+
+Tudo o que a tela mostra fica reunido na classe \cod{EstadoPainel}, apresentada no Código~\ref{cod:estado}. A propriedade \cod{espOnline} compara o último batimento do ESP32 com o horário atual do servidor, obtido a partir da diferença entre o relógio do celular e o do Firebase; se a diferença passar de 15 segundos, o ESP32 aparece como offline.
+
+\lstinputlisting[style=kotlin, linerange={19-41}, caption={Estado da tela e cálculo do status online}, label={cod:estado}]{codigos/PainelViewModel.kt}
+
+\subsection{Comunicação com o banco}
+
+Ao abrir, o aplicativo faz o login anônimo e passa a escutar o banco, como mostra o Código~\ref{cod:escuta}. Cada escuta atualiza o estado quando o valor muda: a conexão com o Firebase, a diferença de relógio, os comandos (para o switch e o slider sempre mostrarem o estado real), os sensores (que também alimentam o histórico) e o batimento do ESP32.
+
+\lstinputlisting[style=kotlin, linerange={59-137}, caption={Login anônimo e escuta do banco}, label={cod:escuta}]{codigos/PainelViewModel.kt}
+
+Os comandos são gravados pelas funções do Código~\ref{cod:comandos}. O mesmo trecho mostra como o histórico é aparado: ficam os pontos dos últimos 2 minutos e mais o último ponto anterior, cujo valor continua valendo. Assim o gráfico nunca fica vazio, o mesmo efeito do nó que repetia o estado do botão no Node-RED.
+
+\lstinputlisting[style=kotlin, linerange={156-198}, caption={Histórico, envio dos comandos e registro no log}, label={cod:comandos}]{codigos/PainelViewModel.kt}
+
+\subsection{Painel de logs}
+
+O aplicativo tem duas abas, \textit{Painel} e \textit{Logs}. Os registros ficam em \caminho{logs}: o ESP32 grava os eventos do botão, do potenciômetro e da inicialização, e o aplicativo grava os comandos enviados pelo usuário (LED e brilho). Cada registro guarda o horário do servidor, de modo que o período não depende do relógio do celular.
+
+A aba \textit{Logs} permite escolher o período (datas inicial e final, ou os atalhos Hoje, 7 dias e 30 dias), filtrar por tipo de evento e exportar o resultado em um arquivo CSV. A consulta ao banco é feita pelo campo \cod{tempo}, como mostra o Código~\ref{cod:logs}, e o filtro por tipo é aplicado na tela, sobre o período já carregado, que é limitado aos 1000 registros mais recentes.
+
+\lstinputlisting[style=kotlin, linerange={95-122}, caption={Consulta dos logs por período}, label={cod:logs}]{codigos/LogsViewModel.kt}
+
+A exportação, no Código~\ref{cod:csv}, gera as linhas dos registros que estão na tela, com separador ponto e vírgula e marca de ordem de bytes, para que o arquivo abra no Excel com os acentos corretos. O usuário escolhe onde salvar o arquivo pelo seletor do Android, sem precisar de permissões.
+
+\lstinputlisting[style=kotlin, linerange={124-147}, caption={Geração e gravação do arquivo CSV}, label={cod:csv}]{codigos/LogsViewModel.kt}
+
+A Figura~\ref{fig:logs} mostra a aba \textit{Logs} em uso, com o período de 04/12/2026 a 10/12/2026, o filtro por tipo de evento, a contagem de registros, o botão de exportação e a lista de comandos enviados pelo aplicativo, do mais recente para o mais antigo.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[height=0.62\textheight,keepaspectratio]{figuras/app_logs.jpg}
+  \caption{Aba Logs do aplicativo, com filtro por período e exportação em CSV}
+  \label{fig:logs}
+\end{figure}
+
+\subsection{Interface}
+
+A tela reproduz os grupos do dashboard da Tarefa 06. O visual segue um estilo minimalista: fundo neutro, uma única cor de destaque (verde-azulado), cartões planos com borda fina e cores de estado usadas apenas para indicar o status (verde para online e vermelho para offline), com tema claro e escuro automáticos. O status do ESP32 fica em um indicador no topo, ao lado do título. O cartão de controle, no Código~\ref{cod:controle}, mostra o switch do LED e o slider de brilho, que, como no Node-RED, só envia o valor ao ser solto.
+
+\lstinputlisting[style=kotlin, linerange={130-164}, caption={Cartão de controle do LED}, label={cod:controle}]{codigos/PainelTela.kt}
+
+A tela do aplicativo com o ESP32 conectado, exibida na Figura~\ref{fig:app}, mostra o status \textit{Online}, o LED ligado com brilho 137, o botão pressionado, o potenciômetro em 58 e o histórico dos últimos 2 minutos. Ela reúne os três cartões descritos: controle do LED, sensores e histórico.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[height=0.62\textheight,keepaspectratio]{figuras/app_painel.jpg}
+  \caption{Aplicativo Painel ESP32 com o ESP32 online}
+  \label{fig:app}
+\end{figure}
+
+% =====================================================================
+\section{Como executar o projeto}
+
+O código-fonte completo do projeto está publicado no repositório \url{https://github.com/KauaMach/Projeto-ESP-APP-Android}. Seus arquivos são descritos na Tabela~\ref{tab:pasta}.
+
+\begin{table}[H]
+  \centering
+  \caption{Arquivos da pasta do projeto}
+  \label{tab:pasta}
+  \small
+  \begin{tabularx}{\linewidth}{@{}l X@{}}
+    \toprule
+    \textbf{Arquivo} & \textbf{Conteúdo} \\
+    \midrule
+    \cod{esp32\_07\_app.ino} & Firmware do ESP32 \\
+    \cod{android/} & Projeto do aplicativo para o Android Studio \\
+    \cod{firebase/regras\_database.json} & Regras de segurança do banco \\
+    \cod{README.md} & Passo a passo resumido \\
+    \cod{relatorio-7-1/} & Este relatório \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Passo 1: configurar o Firebase}
+
+\begin{enumerate}[label=\textbf{\alph*)}, leftmargin=1.8cm, itemsep=2pt]
+  \item No console do Firebase, abrir o projeto da Tarefa 05.
+  \item Em \textit{Authentication}, aba \textit{Método de login}, ativar o provedor \textbf{Anônimo}.
+  \item Em \textit{Realtime Database}, aba \textit{Regras} (publicar de novo sempre que o arquivo mudar, como ao incluir os logs), colar o conteúdo do arquivo \nolinkurl{firebase/regras_database.json} e publicar.
+  \item Em \textit{Configurações do projeto}, adicionar um aplicativo Android com o pacote \cod{br.ufpi.esp32app}, baixar o arquivo \cod{google-services.json} e colocá-lo em \cod{android/app/}. Esse arquivo identifica o projeto do Firebase e não vai para o repositório.
+\end{enumerate}
+
+\subsection{Passo 2: gravar o ESP32}
+
+\begin{enumerate}[label=\textbf{\alph*)}, leftmargin=1.8cm, itemsep=2pt]
+  \item Instalar a biblioteca \textbf{Firebase ESP32 Client}, de Mobizt, pelo \textit{Gerenciador de Bibliotecas}.
+  \item Em \cod{esp32\_07\_app.ino}, preencher \cod{WIFI\_SSID}, \cod{WIFI\_SENHA} e \cod{FIREBASE\_SEGREDO}.
+  \item Selecionar a placa \textbf{ESP32 Dev Module} e clicar em \textit{Carregar}. O firmware ocupa 93\% da memória de programa; se não couber, escolher o esquema de partição \textit{Huge APP}.
+  \item No \textit{Monitor Serial}, a 115200 baud, deve aparecer \cod{Firebase conectado! Escutando os comandos do app.}
+\end{enumerate}
+
+\subsection{Passo 3: compilar e instalar o aplicativo}
+
+O aplicativo pode ser aberto no Android Studio (opção \textit{Open}, pasta \cod{android}) e executado no celular com o botão \textit{Run}, ou compilado pelo terminal com o Gradle, como no Código~\ref{cod:compilar}. Nos dois casos, o celular precisa ter a \textit{Depuração USB} ativada nas opções do desenvolvedor.
+
+\begin{lstlisting}[style=terminal, caption={Compilação e instalação do aplicativo pelo terminal}, label={cod:compilar}]
+cd android
+./gradlew assembleDebug                      # gera app/build/outputs/apk/debug/app-debug.apk
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+\end{lstlisting}
+
+\subsection{Passo 4: usar o aplicativo}
+
+Com o ESP32 ligado, basta abrir o aplicativo \textbf{Painel ESP32}. O switch liga e desliga o LED, o slider ajusta o brilho ao ser solto, o indicador acende enquanto o botão físico é pressionado e o medidor e os gráficos acompanham o potenciômetro e o botão. O celular pode estar em qualquer rede, inclusive nos dados móveis.
+
+% =====================================================================
+\section{Testes e resultados}
+
+\subsection{Compilação}
+
+Antes dos testes com a placa, o firmware e o aplicativo foram compilados. Os resultados estão na Tabela~\ref{tab:compilacao}.
+
+\begin{table}[H]
+  \centering
+  \caption{Resultado da compilação}
+  \label{tab:compilacao}
+  \small
+  \begin{tabularx}{\linewidth}{@{}l X@{}}
+    \toprule
+    \textbf{Item} & \textbf{Resultado} \\
+    \midrule
+    Firmware (ESP32 Dev Module) & Sem erros; 1.220.240 bytes de programa (93\%) e 51.072 bytes de RAM (15\%) \\
+    Aplicativo (\cod{assembleDebug}) & Sem erros nem avisos; APK de depuração de 13 MB, Android 7.0 ou superior \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Testes com a placa}
+
+Os testes planejados com o ESP32 e o aplicativo estão na Tabela~\ref{tab:placa}.
+
+\begin{table}[H]
+  \centering
+  \caption{Testes com o ESP32 e o aplicativo}
+  \label{tab:placa}
+  \small
+  \begin{tabularx}{\linewidth}{@{}c >{\raggedright\arraybackslash}p{3.6cm} X c@{}}
+    \toprule
+    \textbf{Teste} & \textbf{Ação} & \textbf{Resultado esperado} & \textbf{Status} \\
+    \midrule
+    T1 & Ligar o ESP32 e abrir o aplicativo & Serial mostra "Firebase conectado!" e o aplicativo mostra "online" & Aprovado \\
+    T2 & Usar o switch & LED liga e desliga; Serial mostra \cod{Comando recebido} & Parcial \\
+    T3 & Soltar o slider & O brilho do LED muda & Parcial \\
+    T4 & Apertar o botão & Indicador mostra "Pressionado" e "Solto"; histórico marca o degrau & Parcial \\
+    T5 & Girar o potenciômetro & Medidor e gráfico acompanham & Aprovado \\
+    T6 & Mudar o LED e apertar EN & ESP32 reinicia e volta ao último estado & Pendente \\
+    T7 & Tirar o cabo USB & Em até cerca de 15 s o aplicativo mostra "offline" & Pendente \\
+    T8 & Fechar e reabrir o aplicativo & Switch e slider voltam ao último comando & Pendente \\
+    T9 & Celular nos dados móveis e ESP32 no Wi-Fi & Tudo continua funcionando & Pendente \\
+    T10 & Console do Firebase, aba Dados & Valores de \caminho{} mudando em tempo real (comandos gravados pelo aplicativo) & Parcial \\
+    T11 & Aba Logs do aplicativo & Registros do ESP32 e do aplicativo aparecem; filtros por data e tipo funcionam & Parcial \\
+    T12 & Exportar CSV & Arquivo com os registros filtrados abre no Excel & Pendente \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Com o ESP32 gravado com o novo firmware, o Monitor Serial da Figura~\ref{fig:serial} mostra a conexão ao Wi-Fi, a conexão ao Firebase e os comandos recebidos do aplicativo (LED e brilho). Na Figura~\ref{fig:app}, o aplicativo mostra o ESP32 \textit{Online}, o botão pressionado e o potenciômetro em movimento, e a Figura~\ref{fig:dados} mostra os comandos e os logs no banco. A aba \textit{Logs}, na Figura~\ref{fig:logs}, lista os comandos enviados pelo aplicativo, com o período e o filtro funcionando.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.8\linewidth,keepaspectratio]{figuras/serial_monitor.png}
+  \caption{Monitor Serial do ESP32 conectado ao Firebase e recebendo os comandos}
+  \label{fig:serial}
+\end{figure}
+
+Os testes T2, T3, T4 e T11 estão como parciais porque o recebimento dos comandos e o estado do botão foram confirmados, mas o efeito físico no LED, o degrau no histórico do botão e os registros do ESP32 na aba \textit{Logs} ainda não foram registrados. Os testes T6 a T9 e T12 seguem pendentes.
+
+% =====================================================================
+\section{Problemas comuns e soluções}
+
+Os problemas mais prováveis ao executar o projeto e as respectivas soluções estão reunidos na Tabela~\ref{tab:problemas}.
+
+\begin{table}[H]
+  \centering
+  \caption{Problemas comuns e soluções}
+  \label{tab:problemas}
+  \small
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{4.6cm} X@{}}
+    \toprule
+    \textbf{Sintoma} & \textbf{Causa provável e solução} \\
+    \midrule
+    Aplicativo mostra "Falha no login anônimo" & O provedor Anônimo não foi ativado em \textit{Authentication}. \\
+    Aplicativo mostra "Acesso negado ao banco" & As regras do Código~\ref{cod:regras} não foram publicadas. \\
+    Gradle acusa falta do \cod{google-services.json} & Baixar o arquivo no console do Firebase e colocá-lo em \cod{android/app/}. \\
+    Serial mostra falha ao gravar ou ao iniciar o \textit{stream} & Conferir \cod{FIREBASE\_SEGREDO} e o endereço do banco. \\
+    Aplicativo fica em "aguardando" & O ESP32 ainda não gravou o batimento; conferir o Monitor Serial. \\
+    LED demora um pouco para responder & Cada gravação é uma requisição HTTPS, que leva algumas centenas de milissegundos. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+% =====================================================================
+\section{Considerações finais}
+
+O projeto substituiu o broker MQTT e o dashboard do Node-RED por um banco de dados na nuvem e um aplicativo nativo, mantendo a mesma lógica de controle e monitoramento. O Firebase Realtime Database mostrou ser adequado para esse papel: ele guarda o último estado de cada campo, o que dispensou as mensagens retidas, e avisa o ESP32 e o aplicativo assim que um valor muda. A falta de um testamento no lado do ESP32 foi resolvida com um batimento periódico comparado ao horário do servidor.
+
+Em relação ao MQTT, cada gravação do ESP32 é uma requisição HTTPS, o que deixa a resposta um pouco mais lenta, mas aceitável para o controle de um LED. Em troca, os dados ficam guardados e o acesso é protegido por autenticação e regras de segurança, sem a exposição do broker público usado na Tarefa 06.
+
+% =====================================================================
+\appendix
+\renewcommand{\thesection}{\Alph{section}}
+\titleformat{\section}{\large\bfseries\color{tinta}}{Apêndice \thesection.}{0.6em}{}
+
+\section{Código completo do ESP32}
+
+O firmware completo, com os campos do Wi-Fi e do segredo em branco, é apresentado no Código~\ref{cod:inocompleto}.
+
+\lstinputlisting[style=arduino, basicstyle=\ttfamily\scriptsize\setstretch{1}, caption={esp32\_07\_app.ino}, label={cod:inocompleto}]{codigos/esp32_07_app.ino}
+
+\section{Código principal do aplicativo}
+
+O \textit{ViewModel}, a tela e os componentes gráficos do aplicativo são apresentados nos Códigos~\ref{cod:vmcompleto}, \ref{cod:logsvmcompleto}, \ref{cod:telacompleta}, \ref{cod:logstelacompleta} e \ref{cod:compcompleto}.
+
+\lstinputlisting[style=kotlin, basicstyle=\ttfamily\scriptsize\setstretch{1}, caption={PainelViewModel.kt}, label={cod:vmcompleto}]{codigos/PainelViewModel.kt}
+
+\lstinputlisting[style=kotlin, basicstyle=\ttfamily\scriptsize\setstretch{1}, caption={LogsViewModel.kt}, label={cod:logsvmcompleto}]{codigos/LogsViewModel.kt}
+
+\lstinputlisting[style=kotlin, basicstyle=\ttfamily\scriptsize\setstretch{1}, caption={ui/PainelTela.kt}, label={cod:telacompleta}]{codigos/PainelTela.kt}
+
+\lstinputlisting[style=kotlin, basicstyle=\ttfamily\scriptsize\setstretch{1}, caption={ui/LogsTela.kt}, label={cod:logstelacompleta}]{codigos/LogsTela.kt}
+
+\lstinputlisting[style=kotlin, basicstyle=\ttfamily\scriptsize\setstretch{1}, caption={ui/Componentes.kt}, label={cod:compcompleto}]{codigos/Componentes.kt}
+
+\end{document}
